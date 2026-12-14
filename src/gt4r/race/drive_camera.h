@@ -72,15 +72,15 @@ ViewPose blend_poses(const ViewPose& a, const ViewPose& b, float t, float cut = 
 
 class DriveCamera {
 public:
-    // The views the change-view button steps through, as camera places of the car.
-    static constexpr int kViews[3] = {0, 1, 6};
     static constexpr int kInCar = 0, kChase = 1, kRoof = 6;
-    // Ours: the in-car view without the mirror, and a chase view from farther back.
-    static constexpr int kInCarNoMirror = 100, kFarChase = 101;
-    // The front bumper's place.
     static constexpr int kBumper = 5;
+    // Extra views use the same on-board places with different display settings.
+    static constexpr int kInCarNoMirror = 100, kFarChase = 101, kInterior = 102;
+    static constexpr int kViews[] = {kInCar, kChase, kRoof};
+    static constexpr int kInteriorViews[] = {kInCar, kChase, kRoof, kInterior};
+    static int next_view(std::span<const int> views, int current);
     static bool chase(int view) { return view == kChase || view == kFarChase; }
-    static bool in_car(int view) { return view == kInCar || view == kInCarNoMirror; }
+    static bool in_car(int view) { return view == kInCar || view == kInCarNoMirror || view == kInterior; }
     // The options' view_type as a view (0x388D40: OVERLOOK the chase view, BONNET the roof view, else the in-car view), and a
     // view as view_type (0x388D80); ours as the game's view nearest them (the far chase view OVERLOOK, the others SUBJECTIVE).
     static int of_option(std::string_view option) { return option == "OVERLOOK" ? kChase : option == "BONNET" ? kRoof : kInCar; }

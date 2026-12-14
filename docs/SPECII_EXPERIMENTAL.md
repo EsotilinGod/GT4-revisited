@@ -8,6 +8,10 @@ Al terminar la compilación, abre el último trabajo exitoso en Actions y descar
 
 La edición procede del [prototipo de aozerbe](https://github.com/matt-pulsipher/GT4-revisited/pull/332), fijado en `2976de84014c1d14ed96a0344325d4bc6e16f6d6`. El autor reportó arranque, carreras y premios en Linux. Esta rama agrega identidad propia, selección de disco para el perfil experimental, una prueba sintética de identificación y un flujo de compilación de Android.
 
-Quedan por verificar el arranque y las carreras con una ISO parcheada en un teléfono, el guardado y la recarga de partidas, y la fidelidad de las funciones propias de Spec II. El interruptor de su cámara interior todavía está pendiente de implementar en el prototipo.
+## Cámara interior
+
+Activa **Interior Camera** en las opciones de Spec II. En pista, pulsa el botón asignado a cambiar de vista hasta llegar a la cámara interior. Se añade al ciclo de cámaras y muestra la geometría del auto desde el punto de vista interior. El detalle visible depende del modelo del auto.
+
+La cámara usa el interruptor que Spec II guarda en sus propios ajustes. La coincidencia visual con Spec II y el funcionamiento en un teléfono requieren una prueba en pista con la ISO parcheada.
 
 [Instrucciones oficiales para aplicar el parche de Spec II](https://www.theadmiester.co.uk/specii/install.html)

@@ -168,12 +168,18 @@ std::vector<CameraMount> read_camera_mounts(ByteSpan file) {
     return out;
 }
 
+int DriveCamera::next_view(std::span<const int> views, int current) {
+    const auto at = std::find(views.begin(), views.end(), current);
+    return at == views.end() || at + 1 == views.end() ? views.front() : *(at + 1);
+}
+
 ViewPose DriveCamera::pose(const CarState& car, const Mat4& body, std::span<const CameraMount> mounts, int mount, bool look_back) const {
     ViewPose p;
     p.on_board = true;
     const RVec origin{body.at(0, 3), body.at(1, 3), body.at(2, 3)};
     CameraMount m;
     const bool far_chase = mount == kFarChase, in_car_view = in_car(mount);
+    const bool interior = mount == kInterior;
     if (far_chase) mount = kChase;
     if (in_car_view) mount = kInCar;
     p.heard_in_car = mount != kChase && mount != 20;
@@ -242,7 +248,8 @@ ViewPose DriveCamera::pose(const CarState& car, const Mat4& body, std::span<cons
         p.fov = m.zoom > 0.1f && std::isfinite(m.zoom) ? 2 * std::atan(1.0f / m.zoom) : kOnBoardAngle;
     }
     p.view = view_of(p.eye, right, up, ahead);
-    p.body_hidden = (m.flags & 2) == 0;
+    // The cockpit uses the subjective mount with the car's own geometry visible.
+    p.body_hidden = !interior && (m.flags & 2) == 0;
     return p;
 }
 

@@ -355,6 +355,7 @@ struct GameState {
     // Online Public Beta / mod script overrides (MGame.overrideLaps, MGame.toggleMultiCategoryAI).
     int lap_override = -1;
     bool multi_category_ai = false;
+    bool interior_camera = false; // Spec II applies its saved camera flag through MGame.toggleInteriorCam.
 
     // A race sequence (the menus left for a race, until they are back): what its result routines
     // keep between its runs. A sequence starts when the scripts that asked for it finish.

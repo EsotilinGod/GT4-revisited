@@ -62,6 +62,7 @@ struct Setup {
     std::array<RaceWorld::PlayerChoice, kPlayers> choice;
     std::array<int, kPlayers> view{race::DriveCamera::kInCar, race::DriveCamera::kInCar};
     std::array<bool, kPlayers> auto_drive{};
+    bool interior_camera = false;
     race::SplitRules rules;
     bool side_by_side = false, replay_split = true, hud = true, scripted = false;
     int skip = 0, replay = 0;
@@ -333,10 +334,10 @@ public:
     bool halves() const { return !replaying_ || setup_.replay_split; }
 
     void next_view(size_t i) {
-        size_t at = 0;
-        for (size_t k = 0; k < std::size(race::DriveCamera::kViews); ++k)
-            if (race::DriveCamera::kViews[k] == half_[i].mount) at = k;
-        half_[i].mount = race::DriveCamera::kViews[(at + 1) % std::size(race::DriveCamera::kViews)];
+        using race::DriveCamera;
+        const auto views = setup_.interior_camera ? std::span<const int>(DriveCamera::kInteriorViews)
+                                                   : std::span<const int>(DriveCamera::kViews);
+        half_[i].mount = DriveCamera::next_view(views, half_[i].mount);
     }
     int mount(size_t i) const { return half_[i].mount; }
     void set_look_back(size_t i, bool on) { half_[i].look_back = on; }
@@ -608,6 +609,7 @@ public:
             setup_.paint = {u32(std::max(0, q.paint)), u32(std::max(0, q.paint_2p))};
             setup_.tire = {q.tire, q.tire_2p};
             setup_.options = g.options;
+            setup_.interior_camera = g.interior_camera;
             setup_.playlist = playlist_from(g.bgm_playlist);
             pictures_from_options(setup_.options);
             setup_.rules = race::SplitRules::from_options(setup_.options);

@@ -1022,7 +1022,11 @@ g.method("menuRef", [s](Vm&, const Value&, Args a) {
         if (!a.empty()) s->multi_category_ai = a[0].truthy();
         return number(s->multi_category_ai);
     });
-    for (const char* toggle : {"toggleBonnetCam", "toggleInteriorCam", "toggleRaisedCam", "toggleRoofCam", "toggleGT3Cam",
+    g.method("toggleInteriorCam", [s](Vm&, const Value&, Args a) {
+        s->interior_camera = !a.empty() && a[0].truthy();
+        return Value{};
+    });
+    for (const char* toggle : {"toggleBonnetCam", "toggleRaisedCam", "toggleRoofCam", "toggleGT3Cam",
                                "toggleTriggerSensitivity", "toggleGaugeMode", "setTransmissionVolume"})
         g.method(toggle, [](Vm&, const Value&, Args) { return Value{}; });
     // getAllMusicList() (0x165798): the streamed "racing" pieces, [title, artist, genre, number] each.

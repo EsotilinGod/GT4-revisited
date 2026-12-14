@@ -565,6 +565,10 @@ TEST(drive_camera_view_type) {
     CHECK(std::string(DriveCamera::option(DriveCamera::kInCar)) == "SUBJECTIVE" && DriveCamera::of_option("anything") == DriveCamera::kInCar);
     CHECK(std::string(DriveCamera::option(DriveCamera::kFarChase)) == "OVERLOOK");
     CHECK(std::string(DriveCamera::option(DriveCamera::kInCarNoMirror)) == "SUBJECTIVE" && std::string(DriveCamera::option(DriveCamera::kBumper)) == "SUBJECTIVE");
+    CHECK(std::string(DriveCamera::option(DriveCamera::kInterior)) == "SUBJECTIVE");
+    CHECK(DriveCamera::next_view(DriveCamera::kViews, DriveCamera::kRoof) == DriveCamera::kInCar);
+    CHECK(DriveCamera::next_view(DriveCamera::kInteriorViews, DriveCamera::kRoof) == DriveCamera::kInterior);
+    CHECK(DriveCamera::next_view(DriveCamera::kInteriorViews, DriveCamera::kInterior) == DriveCamera::kInCar);
 }
 
 TEST(drive_camera) {
@@ -606,6 +610,9 @@ TEST(drive_camera) {
     // the car (its cabin and nitrous play); the chase view is not.
     p = cam.pose(s, body, mounts, race::DriveCamera::kInCar, false);
     CHECK(p.body_hidden && p.heard_in_car && std::fabs(p.eye.y - (body.at(1, 3) + 1.0f)) < 1e-4f);
+    const race::ViewPose interior = cam.pose(s, body, mounts, race::DriveCamera::kInterior, false);
+    CHECK(!interior.body_hidden && interior.heard_in_car);
+    CHECK(interior.eye.x == p.eye.x && interior.eye.y == p.eye.y && interior.eye.z == p.eye.z && interior.fov == p.fov);
     p = cam.pose(s, body, mounts, race::DriveCamera::kRoof, false);
     CHECK(!p.body_hidden && p.heard_in_car && std::fabs(p.fov - 2 * std::atan(1 / 2.0503f)) < 1e-5f);
     CHECK(cam.pose(s, body, mounts, race::DriveCamera::kFarChase, false).heard_in_car == false);

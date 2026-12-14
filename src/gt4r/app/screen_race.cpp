@@ -145,6 +145,7 @@ struct Setup {
     std::string car;
     int cars = 6;
     int view = race::DriveCamera::kChase;
+    bool interior_camera = false;
     bool look_back = false;
     // `eye=x:y:z:tx:ty:tz[:ux:uy:uz]`: the view's eye, the point it looks at and its up (level when left out), the view's own lens
     // kept: for pictures matched against the original's saved states.
@@ -2545,15 +2546,17 @@ public:
             return;
         }
         using race::DriveCamera;
-        std::vector<int> views(std::begin(DriveCamera::kViews), std::end(DriveCamera::kViews));
         if (all_views_) {
-            views = {DriveCamera::kInCar, DriveCamera::kInCarNoMirror, DriveCamera::kBumper, DriveCamera::kChase, DriveCamera::kFarChase, DriveCamera::kRoof};
+            std::vector<int> views{DriveCamera::kInCar, DriveCamera::kInCarNoMirror, DriveCamera::kBumper,
+                                   DriveCamera::kChase, DriveCamera::kFarChase, DriveCamera::kRoof};
+            if (setup_.interior_camera) views.push_back(DriveCamera::kInterior);
             if (!replay_script_.records.empty()) views.push_back(kTvView);
+            mount_ = DriveCamera::next_view(views, mount_);
+        } else {
+            const auto views = setup_.interior_camera ? std::span<const int>(DriveCamera::kInteriorViews)
+                                                       : std::span<const int>(DriveCamera::kViews);
+            mount_ = DriveCamera::next_view(views, mount_);
         }
-        size_t at = views.size() - 1;
-        for (size_t i = 0; i < views.size(); ++i)
-            if (views[i] == mount_) at = i;
-        mount_ = views[(at + 1) % views.size()];
         if (mount_ == kTvView) replay_camera_.reset();
         view_cut_ = true;
     }
@@ -3840,6 +3843,7 @@ public:
             }
         }
         settings_ = menu::settings_from(setup_.options);
+        setup_.interior_camera = menus_ && menus_->game().interior_camera;
         controllers_ = settings_.controllers;
         if (menus_) setup_.player = player_choice(true);
         if (setup_.online) { // (the wheel's forces are this machine's)
@@ -3856,8 +3860,10 @@ public:
             const auto camera = [&](const char* key) { return gt3r::to_lower(app.config().get("cameras", key).value_or("")); };
             const std::string last = camera("last_view");
             const int own = last.empty() ? -1 : std::atoi(last.c_str());
-            const bool known = own == race::DriveCamera::kInCarNoMirror || own == race::DriveCamera::kBumper || own == race::DriveCamera::kFarChase;
-            if (camera("race_views") == "all" && known && settings_.view == race::DriveCamera::option(own)) setup_.view = own;
+            using race::DriveCamera;
+            const bool extra_view = own == DriveCamera::kInCarNoMirror || own == DriveCamera::kBumper || own == DriveCamera::kFarChase;
+            const bool enabled = own == DriveCamera::kInterior ? setup_.interior_camera : extra_view && camera("race_views") == "all";
+            if (enabled && settings_.view == DriveCamera::option(own)) setup_.view = own;
         }
         if (sequence_ == "race_view") setup_.view = kTvView;
         // A race without the menus: the races' music by the play list a new game has (the
