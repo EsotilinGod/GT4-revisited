@@ -33,7 +33,7 @@ std::optional<V3> road_target(const Cockpit& c, V3 aim) {
     }
     // Its height to the eye's: 15 degrees either way left alone, 30 beyond at most.
     const F across = ee::sqrt((out.x * out.x) + (out.z * out.z));
-    const F eye = c.seat.y + f(0.799999952f);
+    const F eye = gaze_eye(c).y;
     F pitch = posture::atan2(out.y - eye, across);
     const F free = f(0.261799335f);
     if (free < pitch) pitch = pitch - free;
@@ -84,7 +84,7 @@ void DriverGaze::step(const Cockpit& c, const Inputs& in, DriverRecord& r) {
     // target, at most 60 degrees from straight ahead.
     if (state != was) rate = V3{f(0), f(0), f(0)};
     const F k = in.co_driver ? f(25) : f(50), damp = in.co_driver ? f(10) : f(14.1399994f);
-    const V3 eye{c.seat.x, c.seat.y + f(0.799999952f), c.seat.z};
+    const V3 eye = gaze_eye(c);
     V3 d{target.x - eye.x, target.y - eye.y, target.z - eye.z};
     const F len2 = ((d.x * d.x) + (d.y * d.y)) + (d.z * d.z);
     if (f(0.000999999931f) < len2) {

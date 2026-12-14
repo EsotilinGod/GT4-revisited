@@ -2953,7 +2953,8 @@ public:
             const std::vector<race::CameraMount>& mounts = world_->visual(f).mounts();
             const bool own = viewing() && view_.ride_on();
             if (own && mount != race::DriveCamera::kChase && (size_t(mount) >= mounts.size() || mounts[size_t(mount)].flags == 0)) mount = race::DriveCamera::kInCar; // (a place the car does not have)
-            pose = camera_.pose(me, body, mounts, mount, own ? view_.look_back() : look_back || setup_.look_back);
+            pose = camera_.pose(me, body, mounts, mount, own ? view_.look_back() : look_back || setup_.look_back,
+                                world_->visual(f).driver_eye());
             if (!race::DriveCamera::chase(mount) && !race::DriveCamera::in_car(mount) && !gt3_road_) pose.fov = race::shown_angle(pose.fov);
         }
         if (setup_.eye) {

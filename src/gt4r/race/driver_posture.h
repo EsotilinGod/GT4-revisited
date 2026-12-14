@@ -38,6 +38,9 @@ struct Cockpit {
     V3 grip[2]{}, grip_axis[2]{};
     bool no_heave = false;       // vtable slot 47
 };
+// The eye position the game's driver gaze uses, in the car's frame (0x40F07C).
+inline V3 gaze_eye(const Cockpit& c) { return {c.seat.x, c.seat.y + f(0.799999952f), c.seat.z}; }
+
 // Throws FormatError on a car file without an info or a parts block. `co_driver`: the other seat's.
 Cockpit read_posture_cockpit(ByteSpan car_file, bool co_driver);
 

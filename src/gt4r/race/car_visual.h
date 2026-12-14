@@ -23,6 +23,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -155,7 +156,7 @@ public:
     void step_motion(Motion& m, float seconds, const MotionInput& in) const;
     // `motion`: this car's moving parts (null: at rest, as a still draw).
     void add_items(std::vector<render::DrawItem>& items, const CarState& s, const render::Vec3& eye, float step = 1.0f / 60,
-                   const LodView* view = nullptr, bool wheels = true, const Motion* motion = nullptr) const;
+                   const LodView* view = nullptr, bool wheels = true, const Motion* motion = nullptr, bool show_driver_head = true) const;
     // A wheel away from the car: in a hub's frame, made as a left one (its outer face at -x).
     void add_loose_wheel(std::vector<render::DrawItem>& items, int wheel, const render::Mat4& hub) const;
     // The shadow under the car: after the course, before any car.
@@ -189,6 +190,7 @@ public:
     const posture::Skeleton* still_skeleton(size_t seat) const { return seat < still_.size() ? &still_[seat]->skeleton() : nullptr; }
     void set_still_skeleton(size_t seat, const posture::Skeleton& s);
     const std::vector<CameraMount>& mounts() const { return mounts_; }
+    std::optional<render::Vec3> driver_eye() const { return driver_eye_; }
     // The car's lamps for their glows at night (the file's three lists: lit with the lights, the
     // tail lamps, the brake lamps), in the model's frame. `head`, `brake`, `tail`: the course's
     // strengths for each list.
@@ -260,6 +262,7 @@ private:
     float reflection_c0_ = -1, reflection_c1_ = 0;
     Shadow shadow_look_;
     std::vector<CameraMount> mounts_;
+    std::optional<render::Vec3> driver_eye_; // in the body model's frame
     std::vector<ExhaustEnd> exhausts_;
     render::Vec3 min_, max_;
     render::Vec3 lod_centre_{0, 0, 0}; // the body program's level switch (0x07): its centre and size

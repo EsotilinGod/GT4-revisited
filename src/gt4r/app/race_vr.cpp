@@ -30,7 +30,7 @@ bool race_eyes(App& app, const race::ViewPose& flat, race::VrSeat seat, const ra
     race::VrSeatOptions place;
     place.level_horizon = st.level_horizon;
     place.seat = st.seat(0);
-    if (st.seat_side == gt3r::xr::SeatSide::Car && driver_x) place.seat.x = *driver_x;
+    if (!flat.pilot_view && st.seat_side == gt3r::xr::SeatSide::Car && driver_x) place.seat.x = *driver_x;
     const render::Mat4 base = race::vr_seat_place(flat, seat, car, look_back, place);
 
     const render::Mat4 head = base * x->head().matrix();

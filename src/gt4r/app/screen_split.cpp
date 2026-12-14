@@ -541,7 +541,7 @@ private:
             return pose;
         }
         const int mount = replaying_ ? race::DriveCamera::kChase : h.mount;
-        pose = h.camera.pose(c, body, world_->visual(i).mounts(), mount, h.look_back);
+        pose = h.camera.pose(c, body, world_->visual(i).mounts(), mount, h.look_back, world_->visual(i).driver_eye());
         if (mount == race::DriveCamera::kRoof) pose.fov = race::shown_angle(pose.fov);
         return pose;
     }

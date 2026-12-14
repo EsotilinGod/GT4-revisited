@@ -235,7 +235,8 @@ struct RaceWorld::Impl {
     static float ramp_step(float r, bool on) { return std::clamp(r + (on ? 0.25f : -0.25f), 0.0f, 1.0f); }
     // The ramp of car i; before its first step, the brake lamps' state.
     float brake_ramp(size_t i, const race::CarState& s) const { return i < brake_ramps.size() ? brake_ramps[i] : s.brake_lamps ? 1.0f : 0.0f; }
-    void add_drivers(std::vector<render::DrawItem>& items, size_t car, const race::CarState& s, const RVec& eye, const race::CarVisual::LodView* view);
+    void add_drivers(std::vector<render::DrawItem>& items, size_t car, const race::CarState& s, const RVec& eye,
+                     const race::CarVisual::LodView* view, bool show_driver_head = true);
     // The pit crew, and what each car's is told; the sounds its steps asked for (the car last watched's).
     std::unique_ptr<race::PitScene> pit_scene;
     std::vector<race::PitScene::CarSizes> pit_sizes;
@@ -1690,7 +1691,8 @@ void set_lamp(std::vector<render::DrawItem>& items, size_t first, float ramp) {
 } // namespace
 
 // A car's moving drivers, posed once a picture.
-void RaceWorld::Impl::add_drivers(std::vector<render::DrawItem>& out, size_t car, const race::CarState& s, const RVec& eye, const race::CarVisual::LodView* lod) {
+void RaceWorld::Impl::add_drivers(std::vector<render::DrawItem>& out, size_t car, const race::CarState& s, const RVec& eye,
+                                  const race::CarVisual::LodView* lod, bool show_driver_head) {
     for (MovingDriver& d : drivers) {
         if (d.car != car || !d.visual->driver_shows(s, eye, lod)) continue;
         if (!d.posed) {
@@ -1699,7 +1701,7 @@ void RaceWorld::Impl::add_drivers(std::vector<render::DrawItem>& out, size_t car
             else d.figure->pose(rp::driving_posture(d.cockpit, d.state.after, {}, {}, d.co_driver));
             d.posed = true;
         }
-        d.figure->add_items(out, d.visual->body_matrix(s));
+        d.figure->add_items(out, d.visual->body_matrix(s), show_driver_head || d.co_driver);
     }
 }
 
@@ -1879,8 +1881,10 @@ RaceWorld::Scene RaceWorld::collect(std::span<const race::CarState> cars, const 
     for (size_t i = 0; i < n; ++i) {
         if (int(i) == hidden) continue;
         const size_t first = m.items.size();
-        m.add_drivers(m.items, i, cars[i], pose.eye, &lod_view);
-        car_visuals_[i]->add_items(m.items, cars[i], pose.eye, dt, &lod_view, !(m.pit_live && m.pit_scene && int(i) == m.pit_shown && m.pit_scene->wheels_off(i)), m.motion(i));
+        const bool show_driver_head = !pose.pilot_view || i != focus;
+        const bool wheels = !(m.pit_live && m.pit_scene && int(i) == m.pit_shown && m.pit_scene->wheels_off(i));
+        m.add_drivers(m.items, i, cars[i], pose.eye, &lod_view, show_driver_head);
+        car_visuals_[i]->add_items(m.items, cars[i], pose.eye, dt, &lod_view, wheels, m.motion(i), show_driver_head);
         set_lamp(m.items, first, m.brake_ramp(i, cars[i]));
         if (const float a = car_alpha(i); a < 1)
             for (size_t k = first; k < m.items.size(); ++k) m.items[k].alpha = a;

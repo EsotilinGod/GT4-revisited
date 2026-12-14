@@ -610,9 +610,20 @@ TEST(drive_camera) {
     // the car (its cabin and nitrous play); the chase view is not.
     p = cam.pose(s, body, mounts, race::DriveCamera::kInCar, false);
     CHECK(p.body_hidden && p.heard_in_car && std::fabs(p.eye.y - (body.at(1, 3) + 1.0f)) < 1e-4f);
-    const race::ViewPose interior = cam.pose(s, body, mounts, race::DriveCamera::kInterior, false);
-    CHECK(!interior.body_hidden && interior.heard_in_car);
-    CHECK(interior.eye.x == p.eye.x && interior.eye.y == p.eye.y && interior.eye.z == p.eye.z && interior.fov == p.fov);
+    const race::ViewPose fallback = cam.pose(s, body, mounts, race::DriveCamera::kInterior, false);
+    CHECK(fallback.eye.x == p.eye.x && fallback.eye.y == p.eye.y && fallback.eye.z == p.eye.z);
+    CHECK(!fallback.body_hidden && fallback.heard_in_car && fallback.pilot_view);
+    CHECK(fallback.near < p.near && !p.pilot_view);
+    for (const float side : {-0.34f, 0.34f}) {
+        const gt3r::render::Vec3 eye{side, 1.12f, 0.48f};
+        const gt3r::render::Vec3 expected = body.transform_point(eye);
+        for (const bool back : {false, true}) {
+            const race::ViewPose pilot = cam.pose(s, body, mounts, race::DriveCamera::kInterior, back, eye);
+            CHECK(pilot.eye.x == expected.x && pilot.eye.y == expected.y && pilot.eye.z == expected.z);
+        }
+        const race::ViewPose standard = cam.pose(s, body, mounts, race::DriveCamera::kInCar, false, eye);
+        CHECK(standard.eye.x == p.eye.x && standard.eye.y == p.eye.y && standard.eye.z == p.eye.z);
+    }
     p = cam.pose(s, body, mounts, race::DriveCamera::kRoof, false);
     CHECK(!p.body_hidden && p.heard_in_car && std::fabs(p.fov - 2 * std::atan(1 / 2.0503f)) < 1e-5f);
     CHECK(cam.pose(s, body, mounts, race::DriveCamera::kFarChase, false).heard_in_car == false);

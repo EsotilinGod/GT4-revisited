@@ -82,7 +82,7 @@ public:
     // A skeleton given (a film's figure) in place of a solve; a skinned set's vertices moved by it.
     void set_skeleton(const posture::Skeleton& s);
     // The figure's items with the car's body matrix.
-    void add_items(std::vector<render::DrawItem>& items, const render::Mat4& body) const;
+    void add_items(std::vector<render::DrawItem>& items, const render::Mat4& body, bool show_head = true) const;
     const posture::Skeleton& skeleton() const { return skeleton_; }
 
 private:

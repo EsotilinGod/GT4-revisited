@@ -140,10 +140,10 @@ void DriverFigure::skin() {
     }
 }
 
-void DriverFigure::add_items(std::vector<render::DrawItem>& items, const render::Mat4& body) const {
+void DriverFigure::add_items(std::vector<render::DrawItem>& items, const render::Mat4& body, bool show_head) const {
     for (size_t i = 0; i < models_.parts_.size(); ++i) {
         const DriverPart& p = models_.parts_[i];
-        if (!models_.models_[i]) continue;
+        if (!models_.models_[i] || (!show_head && p.node == posture::kCranium)) continue;
         if (p.skinned && p.node < 0) {
             if (i < posed_.size() && posed_[i]) items.push_back({posed_[i].get(), body, 0});
             continue;

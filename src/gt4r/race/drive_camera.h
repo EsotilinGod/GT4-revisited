@@ -10,6 +10,7 @@
 #include "gt4r/race/simulation.h"
 #include "render/math3d.h"
 
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -57,6 +58,7 @@ struct ViewPose {
     // the views the player does not drive in take them (race/replay_effects.h).
     bool haze = false, depth_of_field = false;
     float focus = 100, f_number = 8;
+    bool pilot_view = false; // hide the followed driver's head from their own viewpoint
 
     // The vertical angle for the renderer on a 4:3 picture.
     float fovy() const { return 2 * std::atan(std::tan(fov * 0.5f) * 0.75f); }
@@ -74,7 +76,7 @@ class DriveCamera {
 public:
     static constexpr int kInCar = 0, kChase = 1, kRoof = 6;
     static constexpr int kBumper = 5;
-    // Extra views use the same on-board places with different display settings.
+    // Extra views, including the driver's own eye position in the cockpit.
     static constexpr int kInCarNoMirror = 100, kFarChase = 101, kInterior = 102;
     static constexpr int kViews[] = {kInCar, kChase, kRoof};
     static constexpr int kInteriorViews[] = {kInCar, kChase, kRoof, kInterior};
@@ -99,8 +101,9 @@ public:
     // Turned aside (no mirror).
     bool aside() const;
     // The view from the car's place `mount` of `mounts`, for the body's frame `body`
-    // (car_pose.h body_matrix). `look_back`: held.
-    ViewPose pose(const CarState& car, const gt3r::render::Mat4& body, std::span<const CameraMount> mounts, int mount, bool look_back) const;
+    // (car_pose.h body_matrix). `look_back`: held. The cockpit uses `driver_eye` in the body's frame when available.
+    ViewPose pose(const CarState& car, const gt3r::render::Mat4& body, std::span<const CameraMount> mounts, int mount, bool look_back,
+                  std::optional<gt3r::render::Vec3> driver_eye = std::nullopt) const;
 
 private:
     // The chase view's frame: the car's heading and pitch, each following through a spring.

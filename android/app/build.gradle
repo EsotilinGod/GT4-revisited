@@ -35,7 +35,7 @@ def gt4rVersion = {
 }()
 // A nightly's suffix (-nightly.20261201; tools/release/nightly-version.sh sets it on CI): after
 // versionName, and the game's own version (CMake's GT4R_VERSION_SUFFIX). versionCode keeps x.y.z.
-def gt4rVersionSuffix = System.getenv('GT4R_VERSION_SUFFIX') ?: '-specii.exp1'
+def gt4rVersionSuffix = System.getenv('GT4R_VERSION_SUFFIX') ?: '-specii.pilot1'
 if (gt4rVersionSuffix && !(gt4rVersionSuffix ==~ /-[A-Za-z0-9.]+/))
     throw new GradleException("GT4R_VERSION_SUFFIX must look like -dev (got '${gt4rVersionSuffix}')")
 
@@ -109,7 +109,7 @@ android {
         // like the desktop default: optimized with debug info. The APK itself stays debuggable.
         // The experimental debug and release builds each have their own Android storage.
         debug {
-            applicationIdSuffix '.debug'
+            applicationIdSuffix '.pilot.debug'
             externalNativeBuild {
                 cmake {
                     arguments '-DCMAKE_BUILD_TYPE=RelWithDebInfo'

@@ -730,6 +730,7 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
     if (mod && mod->fit)
         for (ExhaustEnd& e : exhausts_) e.pos = fit_point(*mod->fit, e.pos);
     build_driver(file, opt, name);
+    if (mod && mod->fit && driver_eye_) driver_eye_ = fit_point(*mod->fit, *driver_eye_);
     // The lamps (info +0x18, +0x20, +0x28: count and offset from the file's start; 0x70 bytes
     // each): a matrix whose rows are the lamp's axes and place (the third axis points into the
     // car, against the light), its half sizes, the point tested for being in sight, and flags.
@@ -769,14 +770,18 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
 
 void CarVisual::build_driver(ByteSpan file, const Options& opt, const std::string& name) {
     const car::CarFile c = car::CarFile::parse(file);
-    if (!opt.driver) return;
-    const ByteSpan set = c.driver ? file.subspan(c.driver) : opt.driver_set;
-    if (set.empty() || !mdls::is_mdls(set)) return;
     try {
-        const CockpitBytes cockpit = read_cockpit_bytes(file);
-        const posture::FigureClass cls = posture::figure_class(cockpit.kind);
+        const posture::Cockpit driver = posture::read_posture_cockpit(file, false);
+        const posture::V3 eye = posture::gaze_eye(driver);
+        const render::Vec3 point{eye.x.host(), eye.y.host(), eye.z.host()};
+        if (std::isfinite(point.x) && std::isfinite(point.y) && std::isfinite(point.z)) driver_eye_ = point;
+        if (!opt.driver) return;
+        const ByteSpan set = c.driver ? file.subspan(c.driver) : opt.driver_set;
+        if (set.empty() || !mdls::is_mdls(set)) return;
+        const posture::FigureClass cls = posture::figure_class(driver.kind);
         if (cls == posture::FigureClass::None) return;
-        for (int seat = 0; seat < (cockpit.co_driver ? 2 : 1); ++seat) cockpits_.push_back(posture::read_posture_cockpit(file, seat == 1));
+        cockpits_.push_back(driver);
+        if (read_cockpit_bytes(file).co_driver) cockpits_.push_back(posture::read_posture_cockpit(file, true));
         driver_models_ = std::make_unique<DriverModels>(*ctx_, set, name, t_unuploaded ? &unuploaded_ : nullptr);
         moving_driver_ = cls != posture::FigureClass::Board;
         if (moving_driver_) return;
@@ -785,7 +790,7 @@ void CarVisual::build_driver(ByteSpan file, const Options& opt, const std::strin
             still_.back()->pose(posture::still_posture(k));
         }
     } catch (const std::exception& e) {
-        LOG_WARN("Car %s: driver: %s", name.c_str(), e.what());
+        if (opt.driver) LOG_WARN("Car %s: driver: %s", name.c_str(), e.what());
         still_.clear();
         driver_models_.reset();
         moving_driver_ = false;
@@ -1112,7 +1117,7 @@ int CarVisual::level(const CarState& s, const render::Vec3& eye, const LodView* 
 }
 
 void CarVisual::add_items(std::vector<render::DrawItem>& items, const CarState& s, const render::Vec3& eye, float step, const LodView* view, bool wheels,
-                          const Motion* motion) const {
+                          const Motion* motion, bool show_driver_head) const {
     const Mat4 body = body_matrix(s);
     const int lod = level(s, eye, view);
     std::optional<Mat4> to_body; // (for rim_hidden, made when a rim asks)
@@ -1123,7 +1128,8 @@ void CarVisual::add_items(std::vector<render::DrawItem>& items, const CarState& 
     }
     // The driver (in the car's frame), before the body and its glass.
     if (!still_.empty() && driver_shows(s, eye, view))
-        for (const std::unique_ptr<DriverFigure>& d : still_) d->add_items(items, body);
+        for (size_t seat = 0; seat < still_.size(); ++seat)
+            still_[seat]->add_items(items, body, show_driver_head || seat != 0);
     if (const render::GpuModel* m = body_[s.brake_lamps ? 1 : 0].get()) {
         render::DrawItem it{m, body, lod};
         it.far_whole = true;

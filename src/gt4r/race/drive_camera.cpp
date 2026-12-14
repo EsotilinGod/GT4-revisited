@@ -173,13 +173,15 @@ int DriveCamera::next_view(std::span<const int> views, int current) {
     return at == views.end() || at + 1 == views.end() ? views.front() : *(at + 1);
 }
 
-ViewPose DriveCamera::pose(const CarState& car, const Mat4& body, std::span<const CameraMount> mounts, int mount, bool look_back) const {
+ViewPose DriveCamera::pose(const CarState& car, const Mat4& body, std::span<const CameraMount> mounts, int mount, bool look_back,
+                           std::optional<RVec> driver_eye) const {
     ViewPose p;
     p.on_board = true;
     const RVec origin{body.at(0, 3), body.at(1, 3), body.at(2, 3)};
     CameraMount m;
     const bool far_chase = mount == kFarChase, in_car_view = in_car(mount);
-    const bool interior = mount == kInterior;
+    p.pilot_view = mount == kInterior;
+    if (p.pilot_view) p.near = 0.05f; // keep close dashboard geometry in view
     if (far_chase) mount = kChase;
     if (in_car_view) mount = kInCar;
     p.heard_in_car = mount != kChase && mount != 20;
@@ -207,10 +209,13 @@ ViewPose DriveCamera::pose(const CarState& car, const Mat4& body, std::span<cons
     RVec right = v3(car.right), up = v3(car.up), ahead = v3(car.forward);
     if (mount != kInCar && (m.flags & 4) == 0) // (the side and heave shakers move a place without bit 2: 0x37B6BC)
         m.pos.x += 2 * std::clamp(shake_side_.x, -1.0f, 1.0f), m.pos.y -= 2 * std::clamp(shake_heave_.x, -1.0f, 1.0f);
-    p.eye = origin + right * m.pos.x + up * m.pos.y - ahead * m.pos.z;
+    p.eye = p.pilot_view && driver_eye ? body.transform_point(*driver_eye)
+                                       : origin + right * m.pos.x + up * m.pos.y - ahead * m.pos.z;
     if (mount == kInCar) {
         const float nod = car.nod_given ? car.nod : nod_; // (the simulation's sway, read at 0x34A760)
-        ahead = turn(ahead, right, nod), up = turn(up, right, nod);
+        // Look slightly down from the seat so the windshield and dashboard fit in the picture.
+        const float pitch = p.pilot_view && !look_back ? nod - 5 * kPi / 180.0f : nod;
+        ahead = turn(ahead, right, pitch), up = turn(up, right, pitch);
         p.fov = kOnBoardAngle;
         if (look_back) ahead = ahead * -1.0f, right = right * -1.0f;
         // Looking aside, then a hit's jolt, then the shake nearest the eye: 2 and 8 degrees by the speed.
@@ -220,7 +225,7 @@ ViewPose DriveCamera::pose(const CarState& car, const Mat4& body, std::span<cons
         // place is (its yaw, pitch, roll about the shifted eye).
         const float deg = kPi / 180.0f;
         const float sx = std::clamp(jolt_[3].x, -0.6f, 0.6f), sy = std::clamp(jolt_[4].x, -0.1f, 0.1f), sz = std::clamp(jolt_[5].x, -0.3f, 0.3f);
-        p.eye = p.eye + right * sx - up * sy + ahead * sz;
+        if (!p.pilot_view) p.eye = p.eye + right * sx - up * sy + ahead * sz;
         const float jyaw = std::clamp(jolt_[1].x, -90.0f, 90.0f) * deg, jpitch = std::clamp(jolt_[0].x, -90.0f, 90.0f) * deg, jroll = std::clamp(jolt_[2].x, -90.0f, 90.0f) * deg;
         ahead = turn(ahead, up, -jyaw), right = turn(right, up, -jyaw);
         ahead = turn(ahead, right, -jpitch), up = turn(up, right, -jpitch);
@@ -248,8 +253,7 @@ ViewPose DriveCamera::pose(const CarState& car, const Mat4& body, std::span<cons
         p.fov = m.zoom > 0.1f && std::isfinite(m.zoom) ? 2 * std::atan(1.0f / m.zoom) : kOnBoardAngle;
     }
     p.view = view_of(p.eye, right, up, ahead);
-    // The cockpit uses the subjective mount with the car's own geometry visible.
-    p.body_hidden = !interior && (m.flags & 2) == 0;
+    p.body_hidden = !p.pilot_view && (m.flags & 2) == 0;
     return p;
 }
 
