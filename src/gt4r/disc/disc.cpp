@@ -8,6 +8,7 @@
 #include "disc/disc.h"
 #include "gt4r/disc/archive_index.h"
 #include "gt4r/disc/program_image.h"
+#include "gt4r/disc/specii_profile.h"
 
 #include <algorithm>
 #include <set>
@@ -101,6 +102,12 @@ std::unique_ptr<Disc> Disc::open_image(const std::string& path, std::string& pro
         info.video = doc.get("", "VMODE").value_or("");
     }
 
+#if defined(GT4R_SPECII_EXPERIMENTAL)
+    if (!is_specii_base(info.serial)) {
+        throw DiscMessage("Choose a Spec II 1.10 image patched from the NTSC Online Public Beta (SCUS-97436).");
+    }
+#endif
+
     // The program (CORE.GT4, or the BOOT2 ELF when the release has no CORE.GT4) and every *.VOL in
     // the layers' roots with the volume magic, in layer order.
     auto prog = disc->find_file("CORE.GT4");
@@ -120,6 +127,11 @@ std::unique_ptr<Disc> Disc::open_image(const std::string& path, std::string& pro
             }
         }
     }
+#if defined(GT4R_SPECII_EXPERIMENTAL)
+    if (!boot_elf) {
+        throw DiscMessage("This Online Public Beta image does not have the patched Spec II boot program. Choose the output of the Spec II 1.10 Full patch.");
+    }
+#endif
     std::vector<ImageFile> files;
     std::set<std::string> seen;
     for (gt3r::Iso9660* fs : disc->file_systems())
@@ -177,6 +189,11 @@ std::unique_ptr<Disc> Disc::open_image(const std::string& path, std::string& pro
             info.modified = info.digest != k.digest;
             info.verified = !info.modified;
         }
+#if defined(GT4R_SPECII_EXPERIMENTAL)
+    info.description = is_specii_110(info.serial, boot_elf, info.digest)
+        ? "Gran Turismo 4 Spec II 1.10 (experimental)"
+        : "Gran Turismo 4 Online Public Beta patch (unverified)";
+#endif
     if (info.modified) LOG_WARN("Disc %s v%s: files differ from the release's (a modified copy)", info.serial.c_str(), info.version.c_str());
     else if (!info.verified) LOG_WARN("Disc %s v%s has not been verified; continuing", info.serial.c_str(), info.version.c_str());
     info.key = gt3r::short_serial(info.serial);

@@ -142,7 +142,7 @@ std::string user_data_dir() {
         dir = beside;
     } else if (!base.empty() && gt3r::host_path_exists(base + "portable.ini")) {
         dir = base;
-    } else if (char* pref = SDL_GetPrefPath("GT4Revisited", "GT4Revisited")) {
+    } else if (char* pref = SDL_GetPrefPath(kPreferenceFolder, kPreferenceFolder)) {
         dir = pref;
         SDL_free(pref);
     }

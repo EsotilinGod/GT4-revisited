@@ -12,6 +12,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(GT4R_BUILD_TOOLS "Build the gt4tool command line utility" ON)
 option(GT4R_BUILD_TESTS "Build unit tests" ON)
+option(GT4R_SPECII_EXPERIMENTAL "Build the isolated Spec II experimental edition" OFF)
 
 # ---------------------------------------------------------------------------
 # The shared engine: GT3 Revisited, a git submodule (docs/ARCHITECTURE.md).
@@ -143,6 +144,9 @@ list(FILTER GT4R_ENGINE_SOURCES EXCLUDE REGEX "/src/gt4r/app/")
 add_library(gt4r_engine STATIC ${GT4R_ENGINE_SOURCES})
 target_include_directories(gt4r_engine PUBLIC src)
 target_link_libraries(gt4r_engine PUBLIC gt3r_engine)
+if(GT4R_SPECII_EXPERIMENTAL)
+  target_compile_definitions(gt4r_engine PUBLIC GT4R_SPECII_EXPERIMENTAL=1)
+endif()
 if(IOS)
   set_target_properties(gt4r_engine PROPERTIES STATIC_LIBRARY_OPTIONS ${GT3R_LIBTOOL_QUIET})
 endif()

@@ -13,8 +13,15 @@
 
 namespace gt4r {
 
+#if defined(GT4R_SPECII_EXPERIMENTAL)
+inline constexpr const char* kAppName = "GT4R Spec II Experimental";
+inline constexpr const char* kAppId = "org.gt4revisited.gt4r.specii";
+inline constexpr const char* kPreferenceFolder = "GT4RSpecII";
+#else
 inline constexpr const char* kAppName = "GT4 Revisited";
 inline constexpr const char* kAppId = "org.gt4revisited.gt4r";
+inline constexpr const char* kPreferenceFolder = "GT4Revisited";
+#endif
 
 // Once, first thing at start (before the log file opens).
 inline void name_the_engine() { gt3r::set_app_identity({kAppName, GT4R_VERSION, "gt4r"}); }

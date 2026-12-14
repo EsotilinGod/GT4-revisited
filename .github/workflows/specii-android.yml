@@ -1,0 +1,52 @@
+name: Compilar GT4R Spec II para Android
+
+on:
+  push:
+    branches:
+      - gt4r-specii-build
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '21'
+      - name: Instalar SDK, NDK y CMake
+        shell: bash
+        run: |
+          sdk_root=${ANDROID_SDK_ROOT:-$ANDROID_HOME}
+          "$sdk_root/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platforms;android-35" "build-tools;35.0.0" \
+            "ndk;27.0.12077973" "cmake;3.22.1"
+      - name: Compilar APK
+        run: sh tools/specii/build-android.sh
+      - name: Verificar firma, identidad e integridad del APK
+        shell: bash
+        run: |
+          sdk_root=${ANDROID_SDK_ROOT:-$ANDROID_HOME}
+          tools="$sdk_root/build-tools/35.0.0"
+          mkdir apk
+          cp android/app/build/outputs/apk/debug/gt4r-specii-exp1.apk apk/
+          cd apk
+          apk=gt4r-specii-exp1.apk
+          unzip -tq "$apk"
+          "$tools/apksigner" verify "$apk"
+          package=$("$tools/aapt" dump badging "$apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
+          test "$package" = 'org.gt4revisited.gt4r.specii.debug'
+          sha256sum "$apk" > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gt4r-specii-android
+          path: apk/
+          if-no-files-found: error
