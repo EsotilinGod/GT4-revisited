@@ -190,6 +190,7 @@ public:
     const posture::Skeleton* still_skeleton(size_t seat) const { return seat < still_.size() ? &still_[seat]->skeleton() : nullptr; }
     void set_still_skeleton(size_t seat, const posture::Skeleton& s);
     const std::vector<CameraMount>& mounts() const { return mounts_; }
+    std::optional<render::Vec3> steering_center() const { return steering_center_; }
     std::optional<render::Vec3> driver_eye() const { return driver_eye_; }
     // The car's lamps for their glows at night (the file's three lists: lit with the lights, the
     // tail lamps, the brake lamps), in the model's frame. `head`, `brake`, `tail`: the course's
@@ -262,7 +263,7 @@ private:
     float reflection_c0_ = -1, reflection_c1_ = 0;
     Shadow shadow_look_;
     std::vector<CameraMount> mounts_;
-    std::optional<render::Vec3> driver_eye_; // in the body model's frame
+    std::optional<render::Vec3> driver_eye_, steering_center_; // in the body model's frame
     std::vector<ExhaustEnd> exhausts_;
     render::Vec3 min_, max_;
     render::Vec3 lod_centre_{0, 0, 0}; // the body program's level switch (0x07): its centre and size

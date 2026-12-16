@@ -730,6 +730,7 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
     if (mod && mod->fit)
         for (ExhaustEnd& e : exhausts_) e.pos = fit_point(*mod->fit, e.pos);
     build_driver(file, opt, name);
+    if (mod && mod->fit && steering_center_) steering_center_ = fit_point(*mod->fit, *steering_center_);
     if (mod && mod->fit && driver_eye_) driver_eye_ = fit_point(*mod->fit, *driver_eye_);
     // The lamps (info +0x18, +0x20, +0x28: count and offset from the file's start; 0x70 bytes
     // each): a matrix whose rows are the lamp's axes and place (the third axis points into the
@@ -775,6 +776,9 @@ void CarVisual::build_driver(ByteSpan file, const Options& opt, const std::strin
         const posture::V3 eye = posture::gaze_eye(driver);
         const render::Vec3 point{eye.x.host(), eye.y.host(), eye.z.host()};
         if (std::isfinite(point.x) && std::isfinite(point.y) && std::isfinite(point.z)) driver_eye_ = point;
+        const auto& w = driver.wheel;
+        if (driver.kind && !driver.handlebars && driver.wheel_radius.host() > 0.0f)
+            steering_center_ = render::Vec3{w.x.host(), w.y.host(), w.z.host()};
         if (!opt.driver) return;
         const ByteSpan set = c.driver ? file.subspan(c.driver) : opt.driver_set;
         if (set.empty() || !mdls::is_mdls(set)) return;

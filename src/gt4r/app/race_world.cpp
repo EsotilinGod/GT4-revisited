@@ -1,4 +1,5 @@
 #include "gt4r/app/race_world.h"
+#include "gt4r/app/reflection_budget.h"
 #include "gt4r/app/world_record.h"
 
 #include "gt4r/net/lan_rules.h"
@@ -188,6 +189,12 @@ struct RaceWorld::Impl {
         gt3r::race::SceneryFade fade; // the scenery models it draws (GT4's list, models coming and going dithered: docs/formats/course.md "Visibility lists")
         std::unique_ptr<render::View3D> view, mirror;
         bool env_ready = false;
+#ifdef SDL_PLATFORM_ANDROID
+        ReflectionBudget reflections;
+        RVec env_position{};
+        size_t env_focus = 0;
+        bool env_race = false;
+#endif
         int frame = 0;
     };
     std::array<ViewState, 2> views;
@@ -198,6 +205,7 @@ struct RaceWorld::Impl {
     std::vector<render::DrawItem> items, env_items, wet_items;
     gt3r::race::SunGlare sun;
     gt3r::race::SunDisc sun_disc;
+    std::vector<render::DrawItem> sun_items;
     gt3r::race::LampGlows lamps;
     gt3r::race::Billboards billboards;
     gt3r::race::CarLampGlows car_lamps;
@@ -1825,12 +1833,14 @@ RaceWorld::Scene RaceWorld::collect(std::span<const race::CarState> cars, const 
     // The view's axes in course space (the rows of the view matrix's turn).
     const RVec cam_right{pose.view.at(0, 0), pose.view.at(0, 1), pose.view.at(0, 2)}, cam_up{pose.view.at(1, 0), pose.view.at(1, 1), pose.view.at(1, 2)};
     course_->add_items(m.items, pose.eye, lists, &v.fade);
-    if (m.sun_disc.active()) {
+    const RVec camera_back{pose.view.at(2, 0), pose.view.at(2, 1), pose.view.at(2, 2)};
+    if (m.sun_disc.active() && render::dot(camera_back, m.sun.params().direction()) < 0) {
         // The sun's disc right after the sky (the first item), before the backdrop. GT4 draws it as the shared engine's routine does
         // (fn_00398650 -> 0x4986D8: the sun's RGB x gain / 2, added at As / 128) into the frame that is then multiplied by the
         // picture's scale (Env0 +0x38, docs/formats/course.md "The picture's scale"): once where the engine multiplies the picture;
         // where it does not, the stored colors carry the scale and the disc's passes go in once per unit of it (race::stored_color_scale).
-        std::vector<render::DrawItem> disc;
+        auto& disc = m.sun_items;
+        disc.clear();
         const int times = std::clamp(int(std::lround(race::stored_color_scale(course_->color_scale()))), 1, 4);
         for (int k = 0; k < times; ++k) m.sun_disc.add_items(disc, pose.eye, cam_right, cam_up);
         for (render::DrawItem& it : disc) it.background = false, it.in_order = true, it.no_fog = true;
@@ -1924,9 +1934,22 @@ RaceWorld::Scene RaceWorld::collect(std::span<const race::CarState> cars, const 
     // 15 degrees, three panels to 200 m warped at 0.9 into a sphere map, so the engine's lookup is GT4's; the map is 128 pixels
     // across (race + 0xE330: 256 / 2), twice that for a photo's pictures (512: 0x333808, back to 256 after them, 0x333900), and
     // 32 bits a pixel (its frame's format 0, PSMCT32), not GT3's 16: no 5-bit steps.
+    const RVec at{me.position.x, me.position.y + 0.8f, me.position.z};
+#ifdef SDL_PLATFORM_ANDROID
+    // Under sustained load reuse the entire map, only near its last capture.
+    const RVec travel = at - v.env_position;
+    const bool continuous = !lens_ && v.env_race && v.env_ready && v.view->env_cube() &&
+                            focus == v.env_focus && render::dot(travel, travel) < 9.0f;
+    if (v.reflections.reuse(App::frame_time_ns(), continuous)) {
+        o.env_cube = v.view->env_cube();
+        o.env_gt3_lookup = true;
+    } else
+#endif
     {
+#ifdef SDL_PLATFORM_ANDROID
+        v.env_race = false;
+#endif
         m.env_items.clear();
-        const RVec at{me.position.x, me.position.y + 0.8f, me.position.z};
         const render::Mat4 sky_rot = render::rotate_x(env.sky_pitch * kPi / 180) * render::rotate_y(env.sky_yaw * kPi / 180);
         if (course_->add_env_items(m.env_items, at, sky_rot)) {
             race::light_at_picture_scale(m.env_items, 0, scale);
@@ -1939,7 +1962,14 @@ RaceWorld::Scene RaceWorld::collect(std::span<const race::CarState> cars, const 
             for (float& c : eo.clear) c = 0;
             eo.clear[3] = 1;
             const int size = lens_ && lens_->photo_map ? 256 : 128;
-            if (v.view->render_env_cube(at, m.env_items, eo, size, 0x3Fu)) o.env_cube = v.view->env_cube(), o.env_gt3_lookup = true, v.env_ready = true;
+            if (v.view->render_env_cube(at, m.env_items, eo, size, 0x3Fu)) {
+                o.env_cube = v.view->env_cube(), o.env_gt3_lookup = true, v.env_ready = true;
+#ifdef SDL_PLATFORM_ANDROID
+                v.env_position = at;
+                v.env_focus = focus;
+                v.env_race = !lens_;
+#endif
+            }
         }
     }
     if (first_view) m.lamps.tick(kStep);
@@ -1982,17 +2012,27 @@ void RaceWorld::draw_view(Ui& ui, render::View3D& view3d, const SDL_FRect& rect,
     // lamps' glows.
     m.overlay.clear();
     m.overlay.rect = rect;
-    m.sun.add(m.overlay, rect, pose.view, frustum, sun_visibility(*course_, m.sun.params(), pose.eye, pose.fovy()));
+    // The billboard lies in a plane parallel to the screen. When behind the
+    // camera it cannot contribute, so skip all nine visibility rays as well.
+    const RVec back_axis{pose.view.at(2, 0), pose.view.at(2, 1), pose.view.at(2, 2)};
+    if (m.sun.params().enabled && render::dot(back_axis, m.sun.params().direction()) < 0)
+        m.sun.add(m.overlay, rect, pose.view, frustum, sun_visibility(*course_, m.sun.params(), pose.eye, pose.fovy()));
     const gt3r::race::Occluder& occluder = course_->occluder();
     const size_t n = cars_hidden_ ? 0 : std::min(cars.size(), car_visuals_.size());
     // What hides a glow: the scenery and the cars this view draws (their bodies, each in its own frame), as the original's
     // occlusion test reads the finished picture. (The several-view draw tests none.)
-    m.glow_bodies.clear();
-    for (size_t i = 0; i < n; ++i)
-        if (int(i) != hidden && !car_visuals_[i]->occluder().empty())
-            m.glow_bodies.emplace_back(&car_visuals_[i]->occluder(), render::inverse(car_visuals_[i]->body_matrix(cars[i])));
+    bool bodies_ready = false;
     const auto blocked = [&](const RVec& a, const RVec& b) {
         if (split) return false;
+        // Daytime tests often have no visible glows. Only invert car matrices
+        // when a lamp actually requests an occlusion test.
+        if (!bodies_ready) {
+            m.glow_bodies.clear();
+            for (size_t i = 0; i < n; ++i)
+                if (int(i) != hidden && !car_visuals_[i]->occluder().empty())
+                    m.glow_bodies.emplace_back(&car_visuals_[i]->occluder(), render::inverse(car_visuals_[i]->body_matrix(cars[i])));
+            bodies_ready = true;
+        }
         for (const auto& [body, to_body] : m.glow_bodies)
             if (body->segment_blocked(to_body.transform_point(a), to_body.transform_point(b))) return true;
         return occluder.segment_blocked(a, b);

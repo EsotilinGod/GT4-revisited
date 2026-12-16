@@ -2549,7 +2549,7 @@ public:
         if (all_views_) {
             std::vector<int> views{DriveCamera::kInCar, DriveCamera::kInCarNoMirror, DriveCamera::kBumper,
                                    DriveCamera::kChase, DriveCamera::kFarChase, DriveCamera::kRoof};
-            if (setup_.interior_camera) views.push_back(DriveCamera::kInterior);
+            if (setup_.interior_camera) views.insert(views.end(), {DriveCamera::kDriverEyes, DriveCamera::kInterior});
             if (!replay_script_.records.empty()) views.push_back(kTvView);
             mount_ = DriveCamera::next_view(views, mount_);
         } else {
@@ -2954,7 +2954,7 @@ public:
             const bool own = viewing() && view_.ride_on();
             if (own && mount != race::DriveCamera::kChase && (size_t(mount) >= mounts.size() || mounts[size_t(mount)].flags == 0)) mount = race::DriveCamera::kInCar; // (a place the car does not have)
             pose = camera_.pose(me, body, mounts, mount, own ? view_.look_back() : look_back || setup_.look_back,
-                                world_->visual(f).driver_eye());
+                                world_->visual(f).driver_eye(), world_->visual(f).steering_center());
             if (!race::DriveCamera::chase(mount) && !race::DriveCamera::in_car(mount) && !gt3_road_) pose.fov = race::shown_angle(pose.fov);
         }
         if (setup_.eye) {
@@ -3863,7 +3863,7 @@ public:
             const int own = last.empty() ? -1 : std::atoi(last.c_str());
             using race::DriveCamera;
             const bool extra_view = own == DriveCamera::kInCarNoMirror || own == DriveCamera::kBumper || own == DriveCamera::kFarChase;
-            const bool enabled = own == DriveCamera::kInterior ? setup_.interior_camera : extra_view && camera("race_views") == "all";
+            const bool enabled = DriveCamera::cockpit(own) ? setup_.interior_camera : extra_view && camera("race_views") == "all";
             if (enabled && settings_.view == DriveCamera::option(own)) setup_.view = own;
         }
         if (sequence_ == "race_view") setup_.view = kTvView;

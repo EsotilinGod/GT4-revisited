@@ -174,13 +174,14 @@ int DriveCamera::next_view(std::span<const int> views, int current) {
 }
 
 ViewPose DriveCamera::pose(const CarState& car, const Mat4& body, std::span<const CameraMount> mounts, int mount, bool look_back,
-                           std::optional<RVec> driver_eye) const {
+                           std::optional<RVec> driver_eye, std::optional<RVec> steering_center) const {
     ViewPose p;
     p.on_board = true;
     const RVec origin{body.at(0, 3), body.at(1, 3), body.at(2, 3)};
     CameraMount m;
     const bool far_chase = mount == kFarChase, in_car_view = in_car(mount);
-    p.pilot_view = mount == kInterior;
+    const bool eyes = mount == kDriverEyes;
+    p.pilot_view = cockpit(mount);
     if (p.pilot_view) p.near = 0.05f; // keep close dashboard geometry in view
     if (far_chase) mount = kChase;
     if (in_car_view) mount = kInCar;
@@ -213,10 +214,19 @@ ViewPose DriveCamera::pose(const CarState& car, const Mat4& body, std::span<cons
                                        : origin + right * m.pos.x + up * m.pos.y - ahead * m.pos.z;
     if (mount == kInCar) {
         const float nod = car.nod_given ? car.nod : nod_; // (the simulation's sway, read at 0x34A760)
-        // Look slightly down from the seat so the windshield and dashboard fit in the picture.
-        const float pitch = p.pilot_view && !look_back ? nod - 5 * kPi / 180.0f : nod;
+        // Let the lower edge include the wheel hub plus a small margin when possible.
+        // Limit the tilt to keep the road in view even in a reclined seat.
+        p.fov = eyes ? 78.0f * kPi / 180.0f : kOnBoardAngle;
+        float pitch = nod;
+        if (!look_back && p.pilot_view && !eyes) pitch -= 5 * kPi / 180.0f;
+        if (!look_back && eyes && driver_eye && steering_center) {
+            const RVec delta = *steering_center - *driver_eye;
+            if (delta.z < -0.1f && std::isfinite(delta.z) && std::isfinite(delta.y)) {
+                const float down = std::atan2(-delta.y, -delta.z);
+                pitch -= std::clamp(down + 3 * kPi / 180.0f - p.fovy() * 0.5f, 0.0f, 8 * kPi / 180.0f);
+            }
+        }
         ahead = turn(ahead, right, pitch), up = turn(up, right, pitch);
-        p.fov = kOnBoardAngle;
         if (look_back) ahead = ahead * -1.0f, right = right * -1.0f;
         // Looking aside, then a hit's jolt, then the shake nearest the eye: 2 and 8 degrees by the speed.
         const float aside = side_ * kPi / 180.0f + (look_back ? 0.0f : look_);

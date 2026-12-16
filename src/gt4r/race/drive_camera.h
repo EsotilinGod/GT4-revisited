@@ -77,12 +77,13 @@ public:
     static constexpr int kInCar = 0, kChase = 1, kRoof = 6;
     static constexpr int kBumper = 5;
     // Extra views, including the driver's own eye position in the cockpit.
-    static constexpr int kInCarNoMirror = 100, kFarChase = 101, kInterior = 102;
+    static constexpr int kInCarNoMirror = 100, kFarChase = 101, kInterior = 102, kDriverEyes = 103;
     static constexpr int kViews[] = {kInCar, kChase, kRoof};
-    static constexpr int kInteriorViews[] = {kInCar, kChase, kRoof, kInterior};
+    static constexpr int kInteriorViews[] = {kInCar, kChase, kRoof, kDriverEyes, kInterior};
     static int next_view(std::span<const int> views, int current);
     static bool chase(int view) { return view == kChase || view == kFarChase; }
-    static bool in_car(int view) { return view == kInCar || view == kInCarNoMirror || view == kInterior; }
+    static bool cockpit(int view) { return view == kInterior || view == kDriverEyes; }
+    static bool in_car(int view) { return view == kInCar || view == kInCarNoMirror || cockpit(view); }
     // The options' view_type as a view (0x388D40: OVERLOOK the chase view, BONNET the roof view, else the in-car view), and a
     // view as view_type (0x388D80); ours as the game's view nearest them (the far chase view OVERLOOK, the others SUBJECTIVE).
     static int of_option(std::string_view option) { return option == "OVERLOOK" ? kChase : option == "BONNET" ? kRoof : kInCar; }
@@ -103,7 +104,8 @@ public:
     // The view from the car's place `mount` of `mounts`, for the body's frame `body`
     // (car_pose.h body_matrix). `look_back`: held. The cockpit uses `driver_eye` in the body's frame when available.
     ViewPose pose(const CarState& car, const gt3r::render::Mat4& body, std::span<const CameraMount> mounts, int mount, bool look_back,
-                  std::optional<gt3r::render::Vec3> driver_eye = std::nullopt) const;
+                  std::optional<gt3r::render::Vec3> driver_eye = std::nullopt,
+                  std::optional<gt3r::render::Vec3> steering_center = std::nullopt) const;
 
 private:
     // The chase view's frame: the car's heading and pitch, each following through a spring.
