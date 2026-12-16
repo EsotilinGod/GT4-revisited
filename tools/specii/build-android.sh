@@ -10,6 +10,6 @@ sh android/fetch-sdl.sh
 )
 
 apk=android/app/build/outputs/apk/debug/app-debug.apk
-output=android/app/build/outputs/apk/debug/gt4r-specii-eyes.apk
+output=android/app/build/outputs/apk/debug/gt4r-specii-wide.apk
 cp "$apk" "$output"
 printf '%s\n' "$root/$output"

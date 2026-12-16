@@ -37,16 +37,16 @@ jobs:
           sdk_root=${ANDROID_SDK_ROOT:-$ANDROID_HOME}
           tools="$sdk_root/build-tools/35.0.0"
           mkdir apk
-          cp android/app/build/outputs/apk/debug/gt4r-specii-eyes.apk apk/
+          cp android/app/build/outputs/apk/debug/gt4r-specii-wide.apk apk/
           cd apk
-          apk=gt4r-specii-eyes.apk
+          apk=gt4r-specii-wide.apk
           unzip -tq "$apk"
           "$tools/apksigner" verify "$apk"
           package=$("$tools/aapt" dump badging "$apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
-          test "$package" = 'org.gt4revisited.gt4r.specii.eyes.debug'
+          test "$package" = 'org.gt4revisited.gt4r.specii.wide.debug'
           sha256sum "$apk" > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: gt4r-specii-eyes-android
+          name: gt4r-specii-wide-android
           path: apk/
           if-no-files-found: error

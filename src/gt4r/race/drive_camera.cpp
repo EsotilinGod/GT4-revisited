@@ -214,17 +214,27 @@ ViewPose DriveCamera::pose(const CarState& car, const Mat4& body, std::span<cons
                                        : origin + right * m.pos.x + up * m.pos.y - ahead * m.pos.z;
     if (mount == kInCar) {
         const float nod = car.nod_given ? car.nod : nod_; // (the simulation's sway, read at 0x34A760)
-        // Let the lower edge include the wheel hub plus a small margin when possible.
-        // Limit the tilt to keep the road in view even in a reclined seat.
         p.fov = eyes ? 78.0f * kPi / 180.0f : kOnBoardAngle;
         float pitch = nod;
         if (!look_back && p.pilot_view && !eyes) pitch -= 5 * kPi / 180.0f;
-        if (!look_back && eyes && driver_eye && steering_center) {
-            const RVec delta = *steering_center - *driver_eye;
-            if (delta.z < -0.1f && std::isfinite(delta.z) && std::isfinite(delta.y)) {
-                const float down = std::atan2(-delta.y, -delta.z);
-                pitch -= std::clamp(down + 3 * kPi / 180.0f - p.fovy() * 0.5f, 0.0f, 8 * kPi / 180.0f);
+        if (eyes && !look_back) {
+            // Pull the camera back in the car frame (+z), leaving the driver
+            // and hands in place. Clip nearby headrest and shoulder geometry.
+            constexpr RVec offset{0, -0.03f, 0.16f};
+            p.eye = driver_eye ? body.transform_point(*driver_eye + offset)
+                               : p.eye + up * offset.y - ahead * offset.z;
+            p.near = 0.21f;
+            constexpr float degree = kPi / 180.0f;
+            float tilt = 10 * degree;
+            if (driver_eye && steering_center) {
+                const RVec delta = *steering_center - (*driver_eye + offset);
+                if (delta.z < -0.2f && std::isfinite(delta.z) && std::isfinite(delta.y)) {
+                    // Place the hub around 80% down the screen, with road still visible.
+                    const float target = std::atan(0.60f * std::tan(p.fovy() * 0.5f));
+                    tilt = std::clamp(std::atan2(-delta.y, -delta.z) - target, 8 * degree, 13 * degree);
+                }
             }
+            pitch -= tilt;
         }
         ahead = turn(ahead, right, pitch), up = turn(up, right, pitch);
         if (look_back) ahead = ahead * -1.0f, right = right * -1.0f;

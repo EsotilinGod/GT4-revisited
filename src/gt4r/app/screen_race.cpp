@@ -2303,7 +2303,9 @@ public:
         if (const float top = world_->car_top_speed(shown_car); top > 0) h.top_speed = top;
         // The driver's panel in the in-car views and the bumper's; the roof view, the chase views and a replay's meters show
         // the small panel (race_display.md "The meters").
-        h.driver_view = !viewing() && (race::DriveCamera::in_car(mount_) || mount_ == race::DriveCamera::kBumper);
+        // The compact panel clears the steering wheel in the wider cockpit.
+        h.driver_view = !viewing() && mount_ != race::DriveCamera::kDriverEyes &&
+                        (race::DriveCamera::in_car(mount_) || mount_ == race::DriveCamera::kBumper);
         h.mode_text.clear(), h.mode_opacity = 0;
         if (viewing() && mode_time_ >= 0) {
             // The playback mode's plate (0x39F018): in over 0.25 s, 3 s, out over 0.25 s.

@@ -50,16 +50,25 @@ int main() {
         for (bool back : {false, true}) {
             const auto level = camera.pose(car, body, mounts, Camera::kDriverEyes, back, eyes);
             assert(level.pilot_view && !level.body_hidden && level.heard_in_car);
-            assert(level.eye.x == expected.x && level.eye.y == expected.y && level.eye.z == expected.z);
+            const auto wide = back ? expected : body.transform_point(eyes + render::Vec3{0, -0.03f, 0.16f});
+            assert(render::length(level.eye - wide) < 1e-5f);
             const auto road = level.view.transform_point(level.eye + render::Vec3{0, 0, back ? -10.0f : 10.0f});
-            assert(road.z < -9.0f && std::fabs(road.y) < 1e-4f);
+            assert(road.z < -9.0f && (back ? std::fabs(road.y) < 1e-4f : road.y > 1.5f));
             assert(level.fovy() > subject.fovy());
             const auto hub = eyes + render::Vec3{0, -0.34f, -0.5f};
             const auto framed = camera.pose(car, body, mounts, Camera::kDriverEyes, back, eyes, hub);
             const auto center = framed.view.transform_point(body.transform_point(hub));
             if (!back) {
                 assert(center.z < 0 && std::abs(center.y / center.z) < std::tan(framed.fovy() / 2));
-                assert(framed.view.m != level.view.m);
+                const auto screen_y = [&](render::Vec3 point) {
+                    const auto v = framed.view.transform_point(body.transform_point(point));
+                    assert(-v.z > framed.near);
+                    return 0.5f + 0.5f * v.y / (v.z * std::tan(framed.fovy() * 0.5f));
+                };
+                assert(screen_y(hub) > 0.70f && screen_y(hub) < 0.82f);
+                assert(screen_y(hub + render::Vec3{0, 0.18f, 0}) > 0.48f);
+                assert(screen_y(hub + render::Vec3{0, -0.18f, 0}) < 1.0f);
+                assert(screen_y(eyes + render::Vec3{0, 0, -100}) > 0.30f);
             } else assert(framed.view.m == level.view.m);
             const auto pose = camera.pose(car, body, mounts, Camera::kInterior, back, eyes);
             assert(pose.eye.x == expected.x && pose.eye.y == expected.y && pose.eye.z == expected.z);
